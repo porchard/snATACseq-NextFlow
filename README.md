@@ -1,7 +1,7 @@
 # NextFlow pipeline for 10X snATAC-seq data
 
 ## Dependencies
-Singularity (v. 3) and NextFlow (>= v. 20.10.0). Containers with the software for each step are pulled from the Sylabs cloud library (https://cloud.sylabs.io/library).
+Singularity (v. 3) and NextFlow (>= v. 20.10.0). Containers with the software for each step are pulled from Docker Hub (`docker://` URIs in `main.nf`).
 
 
 ## Configuration
@@ -42,7 +42,7 @@ nextflow run -resume -params-file library-config.json --barcode-whitelist /path/
 * `counts/*`: Peak count matrix (based on pseudobulk peaks)
 * `fastqc/*`: QC of raw sequencing reads
 * `fragment-file/*`: Tabixed fragment file generated with sinto
-* `macs2/*`: Pseudobulk peak calling results for each library
+* `macs3/*`: Pseudobulk peak calling results for each library
 * `mark_duplicates/*`: Unfiltered BAM files, with duplicates marked
 * `multiqc/*`: multiqc summaries of fastqc results, before and after adapter trimming
 * `plot-barcodes-matching-whitelist`: Plot displaying percentage of barcodes matching barcode whitelist
