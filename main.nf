@@ -24,7 +24,7 @@ ORGANISMS = ['hg19': 'human',
     'mm10': 'mouse'
 ]
 
-MACS2_GENOME_SIZE = [
+MACS3_GENOME_SIZE = [
     'rn4': 'mm',
     'rn5': 'mm',
     'rn6': 'mm',
@@ -85,8 +85,8 @@ def get_chrom_sizes (genome) {
 }
 
 
-def get_macs2_genome_size (genome) {
-    return MACS2_GENOME_SIZE[genome]
+def get_macs3_genome_size (genome) {
+    return MACS3_GENOME_SIZE[genome]
 }
 
 
@@ -103,7 +103,7 @@ def library_and_readgroup_to_fastqs (library, readgroup) {
 process fastqc {
 
     publishDir "${params.results}/fastqc/before-trim"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://porchard/fastqc:0.13.0'
     memory '4 GB'
     cpus 1
     time '24h'
@@ -128,7 +128,7 @@ process fastqc {
 process multiqc {
 
     publishDir "${params.results}/multiqc/before-trim"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://multiqc/multiqc:v1.35'
     memory '4 GB'
     cpus 1
     time '5h'
@@ -198,7 +198,7 @@ process plot_whitelist_matching {
     memory '10 GB'
     cpus 1
     time '24h'
-    container 'library://porchard/default/general:20220107'
+    container 'docker://hhvu/pl_snatacseq_pipeline_pgt:20261204'
     errorStrategy 'ignore'
 
     input:
@@ -283,7 +283,7 @@ process trim_chunked {
 process fastqc_post_trim {
 
     publishDir "${params.results}/fastqc/after-trim"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://porchard/fastqc:0.13.0'
     memory '4 GB'
     cpus 1
     time '24h'
@@ -306,7 +306,7 @@ process fastqc_post_trim {
 process multiqc_post_trim {
 
     publishDir "${params.results}/multiqc/after-trim"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://multiqc/multiqc:v1.35'
     memory '4 GB'
     cpus 1
     time '5h'
@@ -353,7 +353,7 @@ process merge_readgroups {
 
     time '24h'
     tag "${library} ${genome} ${chunk}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://porchard/samtools:1.25'
     memory '4 GB'
     cpus 1
 
@@ -380,7 +380,7 @@ process mark_duplicates {
     time '24h'
     memory '50 GB'
     tag "${library} ${genome} ${chunk}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://hhvu/picard:2.26.9'
     cpus 1
     label 'largemem'
 
@@ -403,7 +403,7 @@ process merge_chunked_marked_duplicates {
     publishDir "${params.results}/mark_duplicates"
     time '24h'
     tag "${library} ${genome}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://porchard/samtools:1.25'
     memory '4 GB'
     cpus 1
 
@@ -431,7 +431,7 @@ process prune {
     errorStrategy 'retry'
     maxRetries 2
     tag "${library} ${genome}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://porchard/samtools:1.25'
     cpus 1
 
     input:
@@ -452,7 +452,7 @@ process index_pruned {
     memory '3 GB'
     time '24h'
     tag "${library} ${genome}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://porchard/samtools:1.25'
     cpus 1
 
     input:
@@ -497,7 +497,7 @@ process bamtobed {
 
     time '24h'
     tag "${library} ${genome}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://hhvu/bedtools:2.31.1'
     memory '4 GB'
     cpus 1
 
@@ -514,15 +514,14 @@ process bamtobed {
 }
 
 
-process macs2 {
-
-    publishDir "${params.results}/macs2"
+process macs3 { 
+    publishDir "${params.results}/macs3"
     time '24h'
     tag "${library} ${genome}"
     memory { 25.GB * task.attempt }
     maxRetries 2
     errorStrategy 'retry'
-    container 'library://porchard/default/general:20220107'
+    container 'docker://hhvu/macs3:3.1.0'
     cpus 1
     label 'largemem'
 
@@ -534,17 +533,17 @@ process macs2 {
     tuple val(library), val(genome), path("${library}-${genome}_treat_pileup.bdg"), emit: bedgraph
 
     """
-    macs2 callpeak -t $bed --outdir . --SPMR -f BED -n ${library}-${genome} -g ${get_macs2_genome_size(genome)} --nomodel --shift -100 --seed 762873 --extsize 200 -B --broad --keep-dup all
+    macs3 callpeak -t $bed --outdir . --SPMR -f BED -n ${library}-${genome} -g ${get_macs3_genome_size(genome)} --nomodel --shift -100 --seed 762873 --extsize 200 -B --broad --keep-dup all
     """
 
 }
 
 process blacklist_filter_peaks {
 
-    publishDir "${params.results}/macs2"
+    publishDir "${params.results}/macs3"
     time '3h'
     tag "${library} ${genome}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://hhvu/bedtools:2.31.1'
     memory '4 GB'
     cpus 1
 
@@ -569,7 +568,7 @@ process bigwig {
     time '24h'
     publishDir "${params.results}/bigwig"
     tag "${library} ${genome}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://porchard/kentutils:20261111'
     memory { 20.GB * task.attempt }
     maxRetries 2
     errorStrategy 'retry'
@@ -599,7 +598,7 @@ process plot_signal_at_tss {
     maxRetries 1
     memory { 10.GB * task.attempt }
     tag "${genome}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://hhvu/pl_snatacseq_pipeline_pgt:20261204'
     cpus 1
     time '24h'
 
@@ -664,7 +663,7 @@ process add_qc_metrics {
     publishDir "${params.results}/ataqv/single-nucleus"
     time '1h'
     tag "${library} ${genome}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://hhvu/pl_snatacseq_pipeline_pgt:20261204'
     memory "7 GB"
 
     input:
@@ -685,7 +684,7 @@ process plot_qc_metrics {
     publishDir "${params.results}/ataqv/single-nucleus"
     time '10h'
     tag "${library} ${genome}"
-    container 'library://porchard/default/dropkick:20220225'
+    container 'docker://hhvu/pl_snatacseq_pipeline_pgt:20261204'
     memory { 10.GB * task.attempt }
     maxRetries 1
     errorStrategy 'retry'
@@ -760,7 +759,7 @@ process get_peak_counts {
     memory { 75.GB * task.attempt }
     time '48h'
     tag "${library} ${genome}"
-    container 'library://porchard/default/general:20220107'
+    container 'docker://hhvu/pl_snatacseq_pipeline_pgt:20261204'
     cpus 1
     label 'largemem'
     maxRetries 2
@@ -838,7 +837,7 @@ workflow {
     md_bams = merge_chunked_marked_duplicates(chunked_md_bams.groupTuple(by: [0, 1]))
     pruned = prune(md_bams)
     fragment_file = index_pruned(pruned) | make_fragment_file
-    peak_calling = bamtobed(pruned) | macs2
+    peak_calling = bamtobed(pruned) | macs3
     blacklist_filtered_peaks = blacklist_filter_peaks(peak_calling.peaks)
     bigwig(peak_calling.bedgraph).groupTuple() | plot_signal_at_tss
     fragment_file.combine(blacklist_filtered_peaks, by: [0, 1]) | get_peak_counts
