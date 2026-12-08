@@ -521,7 +521,7 @@ process macs3 {
     memory { 25.GB * task.attempt }
     maxRetries 2
     errorStrategy 'retry'
-    container 'docker://hhvu/macs3'
+    container 'docker://hhvu/macs3:3.1.0'
     cpus 1
     label 'largemem'
 
